@@ -1,0 +1,78 @@
+cmake_minimum_required(VERSION 3.18 FATAL_ERROR)
+project(ApriltagCudaMinimal LANGUAGES CUDA CXX)
+
+set(CMAKE_CXX_STANDARD 20)
+set(CMAKE_CXX_STANDARD_REQUIRED ON)
+set(CMAKE_CXX_EXTENSIONS OFF)
+set(CMAKE_CUDA_STANDARD 20)
+set(CMAKE_CUDA_STANDARD_REQUIRED ON)
+
+find_package(CUDA REQUIRED)
+find_package(glog REQUIRED)
+
+if(NOT CMAKE_BUILD_TYPE)
+    set(CMAKE_BUILD_TYPE Release)
+endif()
+
+if(DEFINED CCCL_DIR)
+    include_directories(
+        ${CCCL_DIR}/cub
+        ${CCCL_DIR}/libcudacxx/include
+        ${CCCL_DIR}/thrust
+    )
+endif()
+
+include_directories(
+    /usr/local/include/apriltag
+    /usr/local/include/apriltag/common
+    ${CMAKE_CURRENT_SOURCE_DIR}/src
+)
+
+if(CMAKE_CUDA_COMPILER MATCHES "nvcc")
+    if(CMAKE_BUILD_TYPE MATCHES "Debug")
+        set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} --std c++20 --expt-relaxed-constexpr -g")
+    else()
+        set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} --std c++20 --expt-relaxed-constexpr -O3")
+    endif()
+else()
+    if(CMAKE_BUILD_TYPE MATCHES "Debug")
+        set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} --std c++20 -g -gdwarf-4 -O0")
+    else()
+        set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} --std c++20 -O3")
+    endif()
+endif()
+
+set(CUDA_LIB_SOURCES
+    src/apriltag_detect.cu
+    src/apriltag_gpu.cu
+    src/cuda_frc971.cu
+    src/labeling_allegretti_2019_BKE.cu
+    src/line_fit_filter.cu
+    src/points.cu
+    src/threshold.cu
+)
+
+add_library(apriltag_cuda_lib STATIC ${CUDA_LIB_SOURCES})
+
+target_link_libraries(apriltag_cuda_lib
+    /usr/local/lib/libapriltag.so
+    glog::glog
+)
+
+set_target_properties(apriltag_cuda_lib PROPERTIES
+    CUDA_SEPARABLE_COMPILATION ON
+    POSITION_INDEPENDENT_CODE ON
+    OUTPUT_NAME apriltag_cuda
+)
+
+install(TARGETS apriltag_cuda_lib DESTINATION lib)
+install(FILES
+    src/apriltag_gpu.h
+    src/cuda_frc971.h
+    src/gpu_image.h
+    src/points.h
+    src/line_fit_filter.h
+    src/threshold.h
+    DESTINATION include/apriltag_cuda
+)
+

@@ -1,0 +1,38 @@
+# CMake build directories
+build/
+*/build/
+*/*/build/
+
+# CMake cache and generated files
+CMakeCache.txt
+CMakeFiles/
+cmake_install.cmake
+Makefile
+CTestTestfile.cmake
+_CPack_Packages/
+
+# Compiled shared libraries
+*.so
+*.so.*
+*.a
+*.o
+*.cu.o
+
+# CUDA intermediate files
+*.ptx
+*.cubin
+*.fatbin
+
+# Installation artifacts
+install_manifest.txt
+
+# Editor/IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+
+# macOS
+.DS_Store
+
