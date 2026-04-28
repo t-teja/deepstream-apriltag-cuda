@@ -23,7 +23,7 @@ This repository wraps that library as a native **NVIDIA DeepStream GStreamer plu
 | RGBA to YUYV kernel | Custom `rgba_to_yuyv_kernel` — the frc971 detector expects YUYV input; DeepStream delivers RGBA |
 | Docker stub libraries | Mock `.so` files for `libnvbufsurface` allow link-time resolution inside Docker without a Jetson SDK |
 | DeepStream metadata | Results written as `NvDsObjectMeta` (class ID, object ID, bounding boxes, text labels) |
-| FIFO JSON IPC | Each detection serialised as JSON to `/tmp/apriltag_detections_cam_<CAMERA_ID>` for companion processes |
+| FIFO JSON IPC | Each detection serialised as JSON to `/tmp/apriltag_detections_<CAMERA_ID>` for companion processes |
 | `detection-interval` property | GObject property to detect every N frames and reuse cached results in between |
 
 ---
@@ -85,8 +85,12 @@ The Dockerfile handles every step: CMake install, apriltag library, CCCL headers
 # Build from the nvds_apriltag_cuda/ directory
 docker build -t nvds-apriltag-cuda:latest .
 
-# Run with GPU access
-docker run --rm --runtime=nvidia --gpus all nvds-apriltag-cuda:latest
+# Run with GPU access and mount FIFO outputs to host
+mkdir -p ./detections
+docker run --rm --runtime=nvidia --gpus all \
+  -e CAM_IDS="2,3,7" \
+  -v "$(pwd)/detections:/tmp" \
+  nvds-apriltag-cuda:latest
 ```
 
 CUDA architecture is set to `87` (Jetson Orin). Change `-DCMAKE_CUDA_ARCHITECTURES=87` in the Dockerfile if targeting a different GPU.
@@ -172,10 +176,11 @@ Set `detection-interval` to 1 to detect on every frame, or higher values (e.g. 3
 Every detection is serialised as a JSON object and written to a named pipe at:
 
 ```
-/tmp/apriltag_detections_cam_<CAMERA_ID>
+/tmp/apriltag_detections_<CAMERA_ID>
 ```
 
-where `CAMERA_ID` is read from the `CAMERA_ID` environment variable (defaults to `0`). A companion process can open this pipe for reading to consume detections in real time without modifying the GStreamer pipeline. The FIFO path is currently hardcoded in `gstnvdsapriltagcuda.cu`; if you need it to be runtime-configurable, expose it as a GObject property.
+With the default launcher, `CAMERA_ID` is `camera_<id>`, so FIFO names look like `/tmp/apriltag_detections_camera_2`, `/tmp/apriltag_detections_camera_3`, etc.
+Bind-mount host directory -> container `/tmp` (as shown above) so companion host processes can open the FIFOs from `./detections/`.
 
 ---
 

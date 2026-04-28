@@ -71,7 +71,10 @@ RUN mkdir -p build && cd build && \
     make -j$(nproc) && \
     make install
 
-ENV GST_PLUGIN_PATH=/opt/nvidia/deepstream/deepstream/lib/gst-plugins:${GST_PLUGIN_PATH}
+COPY src /workspace/src
+RUN chmod +x /workspace/src/start_pipelines.sh
 
-CMD ["gst-inspect-1.0", "nvdsapriltagcuda"]
+ENV GST_PLUGIN_PATH=/opt/nvidia/deepstream/deepstream/lib/gst-plugins
+
+CMD ["/workspace/src/start_pipelines.sh"]
 
