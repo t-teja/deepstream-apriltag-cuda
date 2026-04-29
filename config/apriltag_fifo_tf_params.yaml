@@ -1,0 +1,20 @@
+apriltag_fifo_tf_node:
+  ros__parameters:
+    fifo_path: "/tmp/apriltag_detections"
+    tag_size_m: 0.162
+    default_camera_frame: "camera_0"
+    child_frame_prefix: "tag"
+
+    # CAMERA_ID from the detector payload -> ROS camera frame
+    camera_mappings:
+      - "camera_2:camera_2"
+      - "camera_3:camera_3"
+      - "camera_4:camera_4"
+
+    # Fallback intrinsics if per-camera intrinsics are not provided.
+    camera_matrix: [476.022327, 2.745516, 644.930645, 0.0, 473.793085, 362.716387, 0.0, 0.0, 1.0]
+    dist_coeffs: [-0.017052, -0.154646, 0.591033, -0.217337]
+
+    # Optional per-camera intrinsics (uncomment and tune).
+    # intrinsics.camera_2.camera_matrix: [fx, 0.0, cx, 0.0, fy, cy, 0.0, 0.0, 1.0]
+    # intrinsics.camera_2.dist_coeffs: [k1, k2, p1, p2, k3]
