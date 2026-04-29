@@ -23,7 +23,7 @@ This repository wraps that library as a native **NVIDIA DeepStream GStreamer plu
 | RGBA to YUYV kernel | Custom `rgba_to_yuyv_kernel` — the frc971 detector expects YUYV input; DeepStream delivers RGBA |
 | Docker stub libraries | Mock `.so` files for `libnvbufsurface` allow link-time resolution inside Docker without a Jetson SDK |
 | DeepStream metadata | Results written as `NvDsObjectMeta` (class ID, object ID, bounding boxes, text labels) |
-| FIFO JSON IPC | Each detection serialised as JSON to `/tmp/apriltag_detections_<CAMERA_ID>` for companion processes |
+| FIFO JSON IPC | Each detection serialised as JSON to shared `/tmp/apriltag_detections` with `camera_id` in payload |
 | `detection-interval` property | GObject property to detect every N frames and reuse cached results in between |
 
 ---
@@ -176,11 +176,11 @@ Set `detection-interval` to 1 to detect on every frame, or higher values (e.g. 3
 Every detection is serialised as a JSON object and written to a named pipe at:
 
 ```
-/tmp/apriltag_detections_<CAMERA_ID>
+/tmp/apriltag_detections
 ```
 
-With the default launcher, `CAMERA_ID` is `camera_<id>`, so FIFO names look like `/tmp/apriltag_detections_camera_2`, `/tmp/apriltag_detections_camera_3`, etc.
-Bind-mount host directory -> container `/tmp` (as shown above) so companion host processes can open the FIFOs from `./detections/`.
+With the default launcher, `CAMERA_ID` is `camera_<id>` and each JSON detection includes `"camera_id":"camera_<id>"`.
+Bind-mount host directory -> container `/tmp` (as shown above) so companion host processes can open `./detections/apriltag_detections`.
 
 ---
 

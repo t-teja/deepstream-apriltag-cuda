@@ -7,7 +7,8 @@ RUN apt-get update && \
     apt-get install -y --no-install-recommends \
       build-essential pkg-config git wget gnupg ca-certificates \
       libgstreamer1.0-dev libgstreamer-plugins-base1.0-dev \
-      libgoogle-glog-dev libgtest-dev && \
+      libgoogle-glog-dev libgtest-dev \
+      python3 python3-gi python3-gst-1.0 gir1.2-gstreamer-1.0 && \
     rm -rf /var/lib/apt/lists/*
 
 # CMake 3.28 (DeepStream base image ships an older version)

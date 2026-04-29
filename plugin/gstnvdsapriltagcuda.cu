@@ -27,12 +27,13 @@ extern "C" {
 }
 
 static int g_fifo_fd = -1;
-static char g_fifo_path[256] = "/tmp/apriltag_detections_camera_1";
+static char g_fifo_path[256] = "/tmp/apriltag_detections";
+static char g_camera_id[64] = "camera_0";
 
 static void init_detection_fifo() {
     const char* camera_id = getenv("CAMERA_ID");
-    if (camera_id) {
-        snprintf(g_fifo_path, sizeof(g_fifo_path), "/tmp/apriltag_detections_%s", camera_id);
+    if (camera_id && camera_id[0] != '\0') {
+        snprintf(g_camera_id, sizeof(g_camera_id), "%s", camera_id);
     }
     struct stat st;
     if (stat(g_fifo_path, &st) == 0) {
@@ -72,10 +73,10 @@ static void write_detection_to_fifo(int tag_id, const float corners[4][2], guint
 
     char json_buf[512];
     int len = snprintf(json_buf, sizeof(json_buf),
-        "{\"ts\":%ld.%03ld,\"frame\":%u,\"tag_id\":%d,"
+        "{\"ts\":%ld.%03ld,\"frame\":%u,\"camera_id\":\"%s\",\"tag_id\":%d,"
         "\"center\":[%.1f,%.1f],"
         "\"corners\":[[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f],[%.1f,%.1f]]}\n",
-        ts.tv_sec, ts.tv_nsec / 1000000, frame_num, tag_id,
+        ts.tv_sec, ts.tv_nsec / 1000000, frame_num, g_camera_id, tag_id,
         (corners[0][0] + corners[2][0]) / 2, (corners[0][1] + corners[2][1]) / 2,
         corners[0][0], corners[0][1], corners[1][0], corners[1][1],
         corners[2][0], corners[2][1], corners[3][0], corners[3][1]);

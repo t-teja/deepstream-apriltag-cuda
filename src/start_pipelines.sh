@@ -1,7 +1,7 @@
 #!/bin/bash
 # Launches one pipeline_single.py process per camera ID.
 # Camera IDs map to the last octet in 10.1.2.<ID>.
-# Each process writes AprilTag detections to /tmp/apriltag_detections_camera_<ID>.
+# All processes write AprilTag detections to /tmp/apriltag_detections.
 
 set -euo pipefail
 
@@ -47,7 +47,7 @@ for cam_id in $CAM_IDS_NORMALIZED; do
     IP="10.1.2.$cam_id"
     CAMERA_NAME="camera_$cam_id"
     URI="rtsp://$IP:$RTSP_PORT/$RTSP_PATH"
-    FIFO="/tmp/apriltag_detections_$CAMERA_NAME"
+    FIFO="/tmp/apriltag_detections"
 
     echo "  [$CAMERA_NAME] $URI -> $FIFO"
     CAMERA_ID="$CAMERA_NAME" python3 "$PIPELINE" "$URI" &
