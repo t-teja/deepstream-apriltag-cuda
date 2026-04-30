@@ -45,12 +45,10 @@ for cam_id in $CAM_IDS_NORMALIZED; do
     fi
 
     IP="10.1.2.$cam_id"
-    CAMERA_NAME="camera_$cam_id"
     URI="rtsp://$IP:$RTSP_PORT/$RTSP_PATH"
-    FIFO="/tmp/apriltag_detections"
 
-    echo "  [$CAMERA_NAME] $URI -> $FIFO"
-    CAMERA_ID="$CAMERA_NAME" python3 "$PIPELINE" "$URI" &
+    echo "  camera_id: $cam_id, uri: $URI"
+    CAMERA_ID="$cam_id" python3 "$PIPELINE" "$URI" &
     PIDS+=($!)
 done
 
