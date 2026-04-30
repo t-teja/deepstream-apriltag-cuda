@@ -31,7 +31,6 @@ public:
       : Node("apriltag_fifo_tf_node", options), running_(true) {
     this->declare_parameter<std::string>("fifo_path", "/tmp/detections/apriltag_detections");
     this->declare_parameter<double>("tag_size_m", 0.162);
-    this->declare_parameter<std::string>("default_camera_frame", "camera_0");
     this->declare_parameter<std::string>("child_frame_prefix", "tag");
     this->declare_parameter<std::vector<std::string>>(
         "camera_mappings",
@@ -55,7 +54,6 @@ public:
    
     fifo_path_ = this->get_parameter("fifo_path").as_string();
     tag_size_m_ = this->get_parameter("tag_size_m").as_double();
-    default_camera_frame_ = this->get_parameter("default_camera_frame").as_string();
     child_frame_prefix_ = this->get_parameter("child_frame_prefix").as_string();
 
     parse_camera_mappings(this->get_parameter("camera_mappings").as_string_array());
@@ -182,6 +180,13 @@ private:
     const std::string camera_id = detection.value("camera_id", "");
     const int tag_id = detection.value("tag_id", -1);
 
+    if (camera_mapping_.find(camera_id) == camera_mapping_.end()) {
+      RCLCPP_WARN(this->get_logger(), "Skipping detection: camera_id '%s' cannot be mapped", camera_id.c_str());
+      return;
+    }
+
+    const std::string camera_frame = camera_mapping_.at(camera_id);
+
     if (!detection.contains("corners") || !detection["corners"].is_array() || detection["corners"].size() != 4 ||
         tag_id < 0) {
       RCLCPP_WARN(this->get_logger(), "Skipping detection missing tag_id/corners");
@@ -197,9 +202,6 @@ private:
       }
       image_points.emplace_back(corner[0].get<double>(), corner[1].get<double>());
     }
-
-    const auto mapping_it = camera_mapping_.find(camera_id);
-    const std::string camera_frame = (mapping_it != camera_mapping_.end()) ? mapping_it->second : default_camera_frame_;
 
     cv::Vec3d rvec;
     cv::Vec3d tvec;
