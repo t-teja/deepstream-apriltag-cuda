@@ -34,7 +34,16 @@ public:
     this->declare_parameter<std::string>("default_camera_frame", "camera_0");
     this->declare_parameter<std::string>("child_frame_prefix", "tag");
     this->declare_parameter<std::vector<std::string>>(
-        "camera_mappings", {"2":"camera_front", "3":"camera_back", "4":"camera_left", "5":"camera_right", "6":"camera_fork_right", "7":"camera_fork_left", "8":"camera_fork_center"});
+        "camera_mappings",
+        {
+          "2:camera_front",
+          "3:camera_back",
+          "4:camera_left",
+          "5:camera_right",
+          "6:camera_fork_right",
+          "7:camera_fork_left",
+          "8:camera_fork_center",
+        });
     this->declare_parameter<std::vector<double>>(
         "camera_matrix", {
           476.022327, 2.745516, 644.930645,
