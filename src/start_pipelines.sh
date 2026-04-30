@@ -30,7 +30,7 @@ if [ "$#" -gt 0 ]; then
 fi
 
 if [ -z "$CAM_IDS_INPUT" ]; then
-    CAM_IDS_INPUT="2 3"
+    CAM_IDS_INPUT="4 5"
 fi
 
 CAM_IDS_NORMALIZED="$(echo "$CAM_IDS_INPUT" | tr ',;' '  ')"
