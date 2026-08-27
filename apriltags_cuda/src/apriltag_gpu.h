@@ -85,8 +85,11 @@ public:
               CameraMatrix camera_matrix, DistCoeffs distortion_coefficients);
   virtual ~GpuDetector();
 
-  // Detects april tags in the provided image.
+  // Detects april tags in the provided host YUYV image.
   void Detect(const uint8_t *image);
+
+  // Detects april tags in a YUYV image already resident in device memory.
+  void DetectDevice(const uint8_t *device_image);
 
   const std::vector<QuadCorners> &FitQuads() const;
 
@@ -207,6 +210,8 @@ private:
   void DecodeTags();
 
   static void QuadDecodeTask(void *_u);
+
+  void DetectImpl(const uint8_t *image, bool image_on_device);
 
   // Creates a GPU image wrapped around the provided memory.
   template <typename T> GpuImage<T> ToGpuImage(GpuMemory<T> &memory) {

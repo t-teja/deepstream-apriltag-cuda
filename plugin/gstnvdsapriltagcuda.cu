@@ -123,7 +123,6 @@ struct _GstNvDsAprilTagCuda {
     frc971::apriltag::GpuDetector *gpu_detector;
 
     uint8_t *yuyv_buffer_device;
-    uint8_t *yuyv_buffer_host;
     cudaStream_t cuda_stream;
 
     NvBufSurface *inter_buf;
@@ -200,11 +199,6 @@ static gboolean gst_nvdsapriltagcuda_stop(GstBaseTransform *trans) {
     if (self->yuyv_buffer_device) {
         cudaFree(self->yuyv_buffer_device);
         self->yuyv_buffer_device = nullptr;
-    }
-
-    if (self->yuyv_buffer_host) {
-        cudaFreeHost(self->yuyv_buffer_host);
-        self->yuyv_buffer_host = nullptr;
     }
 
     if (self->cuda_stream) {
@@ -317,19 +311,19 @@ static GstFlowReturn gst_nvdsapriltagcuda_transform_ip(GstBaseTransform *trans, 
         cudaSetDevice(0);
         cudaDeviceSynchronize();
 
+        cudaDeviceProp prop{};
+        if (cudaGetDeviceProperties(&prop, 0) == cudaSuccess) {
+            GST_INFO_OBJECT(self,
+                "CUDA device: %s  cc=%d.%d  integrated=%d  NvBufSurface memType=%d",
+                prop.name, prop.major, prop.minor, prop.integrated, surface->memType);
+        }
+
         size_t yuyv_size = width * height * 2;
         cudaError_t err = cudaMalloc(&self->yuyv_buffer_device, yuyv_size);
         if (err != cudaSuccess) {
             GST_ERROR_OBJECT(self, "cudaMalloc failed: %s", cudaGetErrorString(err));
             return GST_FLOW_ERROR;
         }
-
-        cudaError_t host_err = cudaMallocHost((void**)&self->yuyv_buffer_host, yuyv_size);
-        if (host_err != cudaSuccess) {
-            GST_ERROR_OBJECT(self, "cudaMallocHost failed: %s", cudaGetErrorString(host_err));
-            return GST_FLOW_ERROR;
-        }
-        memset(self->yuyv_buffer_host, 0, yuyv_size);
 
         frc971::apriltag::CameraMatrix cam = {640.0, 640.0, 360.0, 360.0};
         frc971::apriltag::DistCoeffs dist = {0, 0, 0, 0, 0};
@@ -345,49 +339,32 @@ static GstFlowReturn gst_nvdsapriltagcuda_transform_ip(GstBaseTransform *trans, 
     }
 
     if (should_detect) {
-        if (NvBufSurfaceMapEglImage(surface, 0) != 0) {
-            GST_ERROR_OBJECT(self, "Failed to map EGL image");
+        NvmmCudaAccess frame;
+        if (!frame.map(surface, 0)) {
+            GST_ERROR_OBJECT(self,
+                "Failed to get CUDA pointer from NvBufSurface (memType=%d dataPtr=%p pitch=%d)",
+                surface->memType, surf_params->dataPtr, surf_params->pitch);
             return GST_FLOW_ERROR;
         }
 
-        CudaEglFrame egl_frame;
-        EGLImageKHR egl_image = surf_params->mappedAddr.eglImage;
-
-        if (!egl_frame.register_image(egl_image)) {
-            GST_ERROR_OBJECT(self, "Failed to register EGL image");
-            NvBufSurfaceUnMapEglImage(surface, 0);
+        cudaError_t conv_err = cuda_rgba_to_yuyv(
+            frame.device_ptr(), self->yuyv_buffer_device,
+            width, height, frame.pitch(), self->cuda_stream);
+        if (conv_err != cudaSuccess) {
+            GST_ERROR_OBJECT(self, "rgba_to_yuyv failed: %s", cudaGetErrorString(conv_err));
             return GST_FLOW_ERROR;
         }
-
-        if (!egl_frame.map_resource(self->cuda_stream)) {
-            GST_ERROR_OBJECT(self, "Failed to map CUDA resource");
-            NvBufSurfaceUnMapEglImage(surface, 0);
-            return GST_FLOW_ERROR;
-        }
-
-        cuda_rgba_to_yuyv(egl_frame.get_device_ptr(), self->yuyv_buffer_device,
-                          width, height, egl_frame.get_pitch(), self->cuda_stream);
 
         cudaError_t sync_err = cudaStreamSynchronize(self->cuda_stream);
         if (sync_err != cudaSuccess) {
             GST_ERROR_OBJECT(self, "cudaStreamSynchronize failed: %s", cudaGetErrorString(sync_err));
+            return GST_FLOW_ERROR;
         }
 
-        size_t yuyv_size = width * height * 2;
-        cudaError_t copy_err = cudaMemcpy(self->yuyv_buffer_host, self->yuyv_buffer_device,
-                                           yuyv_size, cudaMemcpyDeviceToHost);
-        if (copy_err != cudaSuccess) {
-            GST_ERROR_OBJECT(self, "cudaMemcpy D2H failed: %s", cudaGetErrorString(copy_err));
-        }
-
-        egl_frame.unmap_resource();
-        egl_frame.unregister_resource();
-        NvBufSurfaceUnMapEglImage(surface, 0);
-
-        cudaDeviceSynchronize();
+        frame.unmap();
 
         try {
-            self->gpu_detector->Detect(self->yuyv_buffer_host);
+            self->gpu_detector->DetectDevice(self->yuyv_buffer_device);
         } catch (const std::exception& e) {
             GST_ERROR_OBJECT(self, "Detect threw exception: %s", e.what());
             return GST_FLOW_ERROR;
@@ -500,7 +477,6 @@ static void gst_nvdsapriltagcuda_init(GstNvDsAprilTagCuda *self) {
     self->tag_detector = nullptr;
     self->gpu_detector = nullptr;
     self->yuyv_buffer_device = nullptr;
-    self->yuyv_buffer_host = nullptr;
     self->cuda_stream = nullptr;
     self->inter_buf = nullptr;
     self->detection_interval = DEFAULT_DETECTION_INTERVAL;

@@ -6,6 +6,16 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CMAKE_CUDA_STANDARD 20)
 set(CMAKE_CUDA_STANDARD_REQUIRED ON)
 
+if(NOT CMAKE_CUDA_ARCHITECTURES)
+    if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
+        set(CMAKE_CUDA_ARCHITECTURES "87")
+    else()
+        # Turing / Ampere / Ada — covers common x86 dGPUs including RTX 4060 (sm_89)
+        set(CMAKE_CUDA_ARCHITECTURES "75;80;86;89")
+    endif()
+endif()
+message(STATUS "nvdsapriltagcuda CUDA architectures: ${CMAKE_CUDA_ARCHITECTURES}")
+
 set(CMAKE_CUDA_FLAGS "${CMAKE_CUDA_FLAGS} --std c++20 --expt-relaxed-constexpr -O3")
 set(CMAKE_SHARED_LINKER_FLAGS "${CMAKE_SHARED_LINKER_FLAGS} -Wl,--allow-shlib-undefined")
 
@@ -39,10 +49,19 @@ set_target_properties(nvdsapriltagcuda PROPERTIES
 target_link_directories(nvdsapriltagcuda PRIVATE
     ${DEEPSTREAM_DIR}/lib
     /usr/local/lib
-    /usr/lib/aarch64-linux-gnu/tegra
     /opt/nvbuf_stubs
-    /usr/local/cuda/targets/aarch64-linux/lib/stubs
 )
+
+if(CMAKE_SYSTEM_PROCESSOR MATCHES "aarch64")
+    target_link_directories(nvdsapriltagcuda PRIVATE
+        /usr/lib/aarch64-linux-gnu/tegra
+        /usr/local/cuda/targets/aarch64-linux/lib/stubs
+    )
+else()
+    target_link_directories(nvdsapriltagcuda PRIVATE
+        /usr/local/cuda/targets/x86_64-linux/lib/stubs
+    )
+endif()
 
 target_link_libraries(nvdsapriltagcuda
     ${GSTREAMER_LIBRARIES}

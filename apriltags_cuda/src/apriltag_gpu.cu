@@ -734,9 +734,23 @@ struct MergePeakExtents {
 }  // namespace
 
 void GpuDetector::Detect(const uint8_t *image) {
+  DetectImpl(image, false);
+}
+
+void GpuDetector::DetectDevice(const uint8_t *device_image) {
+  DetectImpl(device_image, true);
+}
+
+void GpuDetector::DetectImpl(const uint8_t *image, bool image_on_device) {
   start_.Record(&stream_);
 
-  color_image_device_.MemcpyAsyncFrom(image, &stream_);
+  if (image_on_device) {
+    CHECK_CUDA(cudaMemcpyAsync(color_image_device_.get(), image,
+                               sizeof(uint8_t) * color_image_device_.size(),
+                               cudaMemcpyDeviceToDevice, stream_.get()));
+  } else {
+    color_image_device_.MemcpyAsyncFrom(image, &stream_);
+  }
 
   after_image_memcpy_to_device_.Record(&stream_);
 

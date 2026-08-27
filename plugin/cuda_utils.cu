@@ -90,3 +90,55 @@ int CudaEglFrame::get_height() const {
     return egl_frame_.height;
 }
 
+bool NvmmCudaAccess::map(NvBufSurface *surface, int index) {
+    unmap();
+    if (!surface || index < 0 ||
+        index >= static_cast<int>(surface->numFilled)) {
+        return false;
+    }
+
+    surface_ = surface;
+    index_ = index;
+    NvBufSurfaceParams *params = &surface->surfaceList[index];
+
+    // Jetson SURFACE_ARRAY (and DEFAULT-on-Jetson, where dataPtr is null) need
+    // EGL interop. dGPU CUDA_DEVICE / UNIFIED already expose a device pointer.
+    const bool use_egl =
+        surface->memType == NVBUF_MEM_SURFACE_ARRAY || params->dataPtr == nullptr;
+
+    if (use_egl) {
+        if (NvBufSurfaceMapEglImage(surface, index) != 0) {
+            surface_ = nullptr;
+            return false;
+        }
+        mapped_egl_ = true;
+
+        if (!egl_frame_.register_image(params->mappedAddr.eglImage) ||
+            !egl_frame_.map_resource()) {
+            unmap();
+            return false;
+        }
+
+        device_ptr_ = egl_frame_.get_device_ptr();
+        pitch_ = egl_frame_.get_pitch();
+        return device_ptr_ != nullptr;
+    }
+
+    device_ptr_ = params->dataPtr;
+    pitch_ = static_cast<int>(params->pitch);
+    return device_ptr_ != nullptr && pitch_ > 0;
+}
+
+void NvmmCudaAccess::unmap() {
+    if (mapped_egl_ && surface_) {
+        egl_frame_.unmap_resource();
+        egl_frame_.unregister_resource();
+        NvBufSurfaceUnMapEglImage(surface_, index_);
+        mapped_egl_ = false;
+    }
+    surface_ = nullptr;
+    index_ = 0;
+    device_ptr_ = nullptr;
+    pitch_ = 0;
+}
+
